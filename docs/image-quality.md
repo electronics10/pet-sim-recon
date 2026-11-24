@@ -104,6 +104,35 @@ phantom with hot objects in a warm background, which is also how lesions look in
 0 is correct (NEMA NU 4). NEMA NU 2 reports the same thing as a cold contrast, Q_C = 1 − C_C / C_B. Like RC_NEMA, SOR
 divides by a measured mean, so edge ringing in the uniform region lowers it slightly for the uniform priors.
 
+## The warm-spheres phantom: contrast recovery in a warm background
+
+CRC needs a warm background, which NU 4 lacks, so we use our own small-animal phantom (`phantoms.py`,
+`warm_spheres_phantom`): a water cylinder of radius 20 mm, z = −24.5 to 24.5 mm, in a 3 mm PMMA shell, at background
+activity a_B, with three layers.
+
+| Layer | z (mm) | Contents |
+| --- | --- | --- |
+| Visible | −12.5 | Spheres of 2, 3, 4, 5, 6 mm at 4 a_B (NEMA NU 2-2018 contrast), shown in the MR image |
+| MR-only | −2.5 to 2.5 | A disk of radius 6 mm with MR contrast and no PET contrast |
+| Hidden | +12.5 | The same spheres, invisible in the MR image |
+
+- **The visible and hidden layers are a matched pair:** the PET truth is mirror-symmetric in z, so only the MR
+  tells them apart. Their difference is the MR's contribution.
+- **The MR-only disk** tests whether MR guidance invents a PET edge: its PET mean over the mean of the ring around
+  it (radius 8–12 mm, same slices) should be 1.
+- **Radius 20 mm** keeps the spheres (out to 11.25 mm) clear of the edge ringing of the uniform priors, 3–6 mm
+  inside the edge (`docs/map-em.md`).
+- **Spheres are painted by volume fraction:** a voxel cut by a sphere gets a_B + f (a_H − a_B), with f the fraction
+  of its volume inside, so each sphere holds exactly its activity. On 1 mm voxels the center rule would give the
+  2 and 3 mm spheres the same 8 voxels. *Approximation:* MCGPU-PET emits uniformly within a voxel (kernel lines
+  685–692), so inside a cut voxel the sphere's share is spread over the whole voxel: at most one voxel, 1 mm.
+- **Regions.** A sphere's VOI is the voxels whose centers lie inside it (NU 2 uses the physical diameter). Its
+  background VOI is the warm voxels within 3 mm of the layer, inside radius 13 mm, at least 2 mm from every
+  sphere. Because cut voxels hold mixed values, even the true image scores below 1 on the small spheres; we report
+  the true image's values as a reference row.
+- **The MR image** shows water 1.0, PMMA 0.35, air 0, visible spheres and the disk at 0.6 (an assumption: any clear
+  contrast will do).
+
 ## What we report
 
 | Name | Formula | Use |
