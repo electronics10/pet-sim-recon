@@ -35,9 +35,10 @@ from pet_sim_recon.recon.system_model import attenuation_factors, line_sensitivi
 
 BACKGROUND_BQ_PER_ML = 7000.0  # as in scripts/simulate_warm_spheres.py; checked against the run's phantom below
 DOSE = 0.1
-MLEM_ITERATIONS = 23
-MAP_ITERATIONS = 60  # more, from the MLEM image
-FWHMS_MM = (0, 1, 2, 3, 4)
+MLEM_ITERATIONS = (23, 50, 100)  # each post-filtered; small spheres keep gaining contrast up to about 100
+MAP_START_ITERATIONS = 23  # MAP starts from this MLEM image
+MAP_ITERATIONS = 300  # more, from the MLEM image; Bowsher's MR-visible spheres need it (60 is enough for the others)
+FWHMS_MM = (0, 1, 2, 3, 4, 5, 6)
 RELATIVE_BETAS = (0.01, 0.03, 0.1, 0.3, 1.0)
 BOWSHER_NEIGHBORS = 6
 # The MR as in the talk: blur sigma 0.5 mm, SNR 30, one MR image for every realization.
@@ -93,11 +94,19 @@ def main(run_dir: Path, output_dir: Path, seed: int) -> None:
               f"{m['background_over_true_visible']:.3f}  CRC 3 mm visible {m['crc_visible_3mm']:.2f} "
               f"hidden {m['crc_hidden_3mm']:.2f}  MR-only ratio {m['mr_only_ratio']:.3f}", flush=True)
 
-    start = mlem(projector, measured, line_factors, background, num_iterations=MLEM_ITERATIONS)
-    start_numpy = xp.asnumpy(start)
-    for fwhm_mm in FWHMS_MM:
-        sigma_voxels = [fwhm_mm / FWHM_PER_SIGMA / size_mm for size_mm in grid.voxel_size_mm_zyx]
-        record("MLEM + Gaussian", fwhm_mm, gaussian_filter(start_numpy, sigma_voxels))
+    mlem_images = {}
+
+    def keep(iteration, image):
+        if iteration + 1 in MLEM_ITERATIONS:
+            mlem_images[iteration + 1] = xp.asnumpy(image)
+
+    mlem(projector, measured, line_factors, background, num_iterations=max(MLEM_ITERATIONS), on_iteration=keep)
+    for num_iterations, mlem_image in mlem_images.items():
+        for fwhm_mm in FWHMS_MM:
+            sigma_voxels = [fwhm_mm / FWHM_PER_SIGMA / size_mm for size_mm in grid.voxel_size_mm_zyx]
+            record(f"MLEM {num_iterations} + Gaussian", fwhm_mm, gaussian_filter(mlem_image, sigma_voxels))
+
+    start = xp.asarray(mlem_images[MAP_START_ITERATIONS])
 
     for method, penalty in penalties.items():
         beta_0 = reference_beta(penalty, sensitivity, start)
