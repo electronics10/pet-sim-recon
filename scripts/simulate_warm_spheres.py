@@ -30,3 +30,4 @@ def main(output_dir: Path, seed: int) -> None:
 
 if __name__ == "__main__":
     main(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 20261124)
+    
