@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pet_sim_recon.phantoms import NemaIqPhantom
+from pet_sim_recon.phantoms import NemaIqPhantom, WarmSpheresPhantom
 
 
 def pct_std(image, voi) -> float:
@@ -46,6 +46,30 @@ def nema_iq_metrics(image, phantom: NemaIqPhantom, true_activity) -> dict:
             result[f"rc_mean_{diameter_mm:g}mm"] = rc_mean(image, phantom.rod_core(diameter_mm), true_activity)
     for name in ("water", "air"):
         result[f"sor_{name}"] = sor(image, phantom.insert_voi(name), uniform_mean)
+    return result
+
+
+def warm_spheres_metrics(image, phantom: WarmSpheresPhantom) -> dict:
+    """Per layer ("visible", "hidden"): noise and mean of the background, CRC and rc_mean of every sphere.
+
+    The true values in CRC and rc_mean are the true image's means over the same VOIs, so the true image scores
+    exactly 1 and the voxels cut by a sphere's surface don't count against the method. mr_only_ratio is the PET mean
+    in the MR-only disk over that of the ring around it: 1 means no invented edge.
+    """
+    image = np.asarray(image)
+    truth = phantom.voxel_object.activity_Bq_per_mL
+    result = {}
+    for layer, _ in phantom.geometry.layer_z_mm:
+        background = phantom.background_voi(layer)
+        true_background = float(truth[background].mean())
+        result[f"pct_std_{layer}"] = pct_std(image, background)
+        result[f"background_over_true_{layer}"] = float(image[background].mean()) / true_background
+        for diameter_mm in phantom.geometry.sphere_diameters_mm:
+            sphere = phantom.sphere_voi(layer, diameter_mm)
+            true_sphere = float(truth[sphere].mean())
+            result[f"crc_{layer}_{diameter_mm:g}mm"] = crc(image, sphere, background, true_sphere, true_background)
+            result[f"rc_mean_{layer}_{diameter_mm:g}mm"] = rc_mean(image, sphere, true_sphere)
+    result["mr_only_ratio"] = float(image[phantom.mr_only_voi()].mean()) / float(image[phantom.mr_only_surround_voi()].mean())
     return result
 
 

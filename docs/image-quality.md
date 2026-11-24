@@ -127,9 +127,17 @@ activity a_B, with three layers.
   2 and 3 mm spheres the same 8 voxels. *Approximation:* MCGPU-PET emits uniformly within a voxel (kernel lines
   685–692), so inside a cut voxel the sphere's share is spread over the whole voxel: at most one voxel, 1 mm.
 - **Regions.** A sphere's VOI is the voxels whose centers lie inside it (NU 2 uses the physical diameter). Its
-  background VOI is the warm voxels within 3 mm of the layer, inside radius 13 mm, at least 2 mm from every
-  sphere. Because cut voxels hold mixed values, even the true image scores below 1 on the small spheres; we report
-  the true image's values as a reference row.
+  background VOI is the warm voxels within 3 mm of the layer, inside radius 13 mm, at least 2 mm from every sphere.
+- **True values over the same VOIs.** Voxels cut by a sphere's surface hold mixed values, so even the true image
+  averages below a_H over a sphere's VOI, by an amount that depends on how the sphere sits on the grid (CRC 0.52
+  to 0.99 for the true image). CRC and RC_mean therefore use the true image's means over the same VOIs as a_H and
+  a_B: the true image scores exactly 1, and only blur and noise lower the result.
+- **In a warm background, CRC is the measure, not RC_mean.** Blur pulls a small sphere toward the background, not
+  toward 0, so RC_mean cannot fall below about a_B / a_H and is not monotonic in size: after a 2 mm-FWHM blur it is
+  0.60 for the 2 mm sphere and 0.59 for the 3 mm one, while CRC rises steadily from 0.35 to 0.75.
+- **Spill-out reaches the background VOI.** After a 2 mm-FWHM blur, the background reads 0.2 % high (1.3 % at
+  3 mm): the spheres' activity spreads past the 2 mm margin. It lowers CRC slightly; a wider margin would leave
+  little background between the spheres.
 - **The MR image** shows water 1.0, PMMA 0.35, air 0, visible spheres and the disk at 0.6 (an assumption: any clear
   contrast will do).
 

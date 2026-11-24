@@ -7,9 +7,9 @@ import pytest
 from scipy.ndimage import gaussian_filter
 
 from pet_sim_recon.image_grid import ImageGrid
-from pet_sim_recon.image_quality import crc, ensemble_summary, nema_iq_metrics, rc_mean
+from pet_sim_recon.image_quality import crc, ensemble_summary, nema_iq_metrics, rc_mean, warm_spheres_metrics
 from pet_sim_recon.mr_surrogate import FWHM_PER_SIGMA
-from pet_sim_recon.phantoms import nema_iq_phantom
+from pet_sim_recon.phantoms import nema_iq_phantom, warm_spheres_phantom
 
 ACTIVITY_BQ_PER_ML = 20000.0
 # 1 mm voxels with even counts: no voxel center sits on a section boundary.
@@ -87,3 +87,59 @@ def test_ensemble_summary():
     summary = ensemble_summary([{"rc": 1.0, "noise": 4.0}, {"rc": 3.0, "noise": 4.0}])
     assert summary["rc"] == {"mean": 2.0, "sd": pytest.approx(math.sqrt(2))}
     assert summary["noise"] == {"mean": 4.0, "sd": 0.0}
+
+
+# Warm-spheres phantom ---------------------------------------------------------------------------------------------------
+
+TALK_GRID = ImageGrid(num_voxels_zyx=(149, 80, 80), voxel_size_mm_zyx=(1.0, 1.0, 1.0))
+BACKGROUND_BQ_PER_ML = 7000.0
+DIAMETERS_MM = (2, 3, 4, 5, 6)
+
+
+@pytest.fixture(scope="module")
+def warm():
+    return warm_spheres_phantom(TALK_GRID, BACKGROUND_BQ_PER_ML)
+
+
+def test_the_true_warm_image_scores_perfectly(warm):
+    """True values are the truth's means over the same VOIs, so voxels cut by a sphere's surface cost nothing."""
+    metrics = warm_spheres_metrics(warm.voxel_object.activity_Bq_per_mL, warm)
+    for layer in ("visible", "hidden"):
+        assert metrics[f"pct_std_{layer}"] == 0
+        assert metrics[f"background_over_true_{layer}"] == 1
+        for d in DIAMETERS_MM:
+            assert metrics[f"crc_{layer}_{d}mm"] == pytest.approx(1)
+            assert metrics[f"rc_mean_{layer}_{d}mm"] == pytest.approx(1)
+    assert metrics["mr_only_ratio"] == 1
+
+
+def test_crc_measures_the_contrast_above_background(warm):
+    """Keep the background, scale the contrast above it by k: CRC = k exactly; rc_mean does not follow."""
+    truth = warm.voxel_object.activity_Bq_per_mL
+    k = 0.6
+    metrics = warm_spheres_metrics(BACKGROUND_BQ_PER_ML + k * (truth - BACKGROUND_BQ_PER_ML), warm)
+    for d in DIAMETERS_MM:
+        assert metrics[f"crc_visible_{d}mm"] == pytest.approx(k)
+        assert metrics[f"rc_mean_visible_{d}mm"] > k
+
+
+def test_a_global_scale_leaves_crc_and_moves_the_rest(warm):
+    truth = warm.voxel_object.activity_Bq_per_mL
+    metrics = warm_spheres_metrics(1.1 * truth, warm)
+    assert metrics["background_over_true_hidden"] == pytest.approx(1.1)
+    for d in DIAMETERS_MM:
+        assert metrics[f"crc_hidden_{d}mm"] == pytest.approx(1)
+        assert metrics[f"rc_mean_hidden_{d}mm"] == pytest.approx(1.1)
+
+
+def test_blur_gives_a_recovery_curve_the_same_in_both_layers(warm):
+    """A 2 mm-FWHM blur: CRC below 1, rising with size; the PET truth is mirror-symmetric in z, so the layers agree;
+    the PET has no edge at the MR-only disk, so its ratio stays 1."""
+    sigma_voxels = 2.0 / FWHM_PER_SIGMA  # 1 mm voxels
+    metrics = warm_spheres_metrics(gaussian_filter(warm.voxel_object.activity_Bq_per_mL, sigma_voxels), warm)
+    curve = [metrics[f"crc_visible_{d}mm"] for d in DIAMETERS_MM]
+    assert all(c < 1 for c in curve)
+    assert curve == sorted(curve)
+    for d in DIAMETERS_MM:
+        assert metrics[f"crc_visible_{d}mm"] == pytest.approx(metrics[f"crc_hidden_{d}mm"], rel=1e-6)
+    assert metrics["mr_only_ratio"] == pytest.approx(1, abs=1e-6)
