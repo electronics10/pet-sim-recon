@@ -21,3 +21,6 @@ reference/
 
 # Third-party code fetched and built by scripts/ (MCGPU-PET, CUDA sample headers)
 external/
+
+# Reports and talks to the supervisor: drafts, figures, archives (private)
+reports/
