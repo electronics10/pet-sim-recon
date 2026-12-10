@@ -17,7 +17,7 @@ understands it: every scientific detail, and the architecture and workflow of th
 - Raise scientific or methodological concerns whenever you see them, even unasked. Offer style ideas only
   when asked.
 - Check new code first against a known answer: a point source, a uniform cylinder, a case worked by hand. Compare with prototype output only where no known answer exists, label it a cross-check, and question the prototype like any other code.
-- - Every number in docs, issues, reports and talks comes from this repo's code and runs. Prototype outputs and reports made before the rewrite are not sources.
+- Every number in docs, issues, reports and talks comes from this repo's code and runs. Prototype outputs and reports made before the rewrite are not sources.
 
 ## Chunks and flags
 

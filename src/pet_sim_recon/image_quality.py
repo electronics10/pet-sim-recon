@@ -11,6 +11,18 @@ def pct_std(image, voi) -> float:
     return 100 * float(values.std()) / float(values.mean())
 
 
+def ensemble_noise_pct(images, voi, shared_fraction=0.0) -> float:
+    """Noise across realizations: 100 x RMS over the VOI of each voxel's SD across images, over the VOI's mean.
+
+    Fixed structure (spill-out, rings, non-uniformity) is the same in every realization, so it cancels: only noise is
+    left. Realizations thinned from one run with keep probability p share a fraction p of their variance; pass p as
+    shared_fraction to undo that (docs/map-em.md).
+    """
+    values = np.stack([np.asarray(image)[voi] for image in images])
+    variance = values.var(axis=0, ddof=1).mean() / (1 - shared_fraction)
+    return 100 * float(np.sqrt(variance)) / float(values.mean())
+
+
 def rc_mean(image, core, true_activity) -> float:
     """Partial-volume recovery: mean in the core over the true activity."""
     return float(image[core].mean()) / true_activity
@@ -31,6 +43,24 @@ def crc(image, hot_voi, background_voi, true_hot, true_background) -> float:
     """Contrast recovery, NEMA NU 2 form: (C_H / C_B - 1) / (a_H / a_B - 1)."""
     measured_ratio = float(image[hot_voi].mean()) / float(image[background_voi].mean())
     return (measured_ratio - 1) / (true_hot / true_background - 1)
+
+
+def value_at_noise(noise_pct, values, target_noise_pct) -> float:
+    """A metric read off one method's curve at target_noise_pct, by linear interpolation between neighboring settings.
+
+    noise_pct and values are in setting order (e.g. increasing smoothing). The curve must reach the target exactly once;
+    otherwise the comparison at that noise is undefined.
+    """
+    exact = [k for k, noise in enumerate(noise_pct) if noise == target_noise_pct]
+    crossings = [k for k in range(len(noise_pct) - 1)
+                 if min(noise_pct[k], noise_pct[k + 1]) < target_noise_pct < max(noise_pct[k], noise_pct[k + 1])]
+    if len(exact) + len(crossings) != 1:
+        raise ValueError(f"the curve reaches {target_noise_pct} % noise {len(exact) + len(crossings)} times, not once")
+    if exact:
+        return float(values[exact[0]])
+    k = crossings[0]
+    weight = (target_noise_pct - noise_pct[k]) / (noise_pct[k + 1] - noise_pct[k])
+    return float(values[k] + weight * (values[k + 1] - values[k]))
 
 
 def nema_iq_metrics(image, phantom: NemaIqPhantom, true_activity) -> dict:

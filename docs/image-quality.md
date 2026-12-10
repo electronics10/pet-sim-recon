@@ -37,6 +37,19 @@ is 11 slices, and the later-painted section owns each boundary slice (`phantoms.
 It measures voxel-to-voxel noise in one image. Lower is better. It is not the spread between realizations, which we
 report as ± SD over an ensemble (`docs/map-em.md`).
 
+### Noise across realizations
+
+    ensemble noise = 100 × √(mean over the VOI of each voxel's variance across realizations) / mean over the VOI
+
+%STD counts everything that varies across one image's VOI, including fixed structure: spill-out from nearby objects,
+rings, smooth non-uniformity. Structure is the same in every realization, so the spread across realizations sees
+noise only. Realizations thinned from one run share a fraction p of their variance (`docs/map-em.md`), so the
+variance is divided by 1 − p. Where an ensemble exists, this is our noise axis (`image_quality.ensemble_noise_pct`).
+
+The difference matters. In the warm-spheres background at quadratic β̃ = 1, %STD is 6.3 % but the noise across
+realizations is 3.2 %. With Bowsher at β̃ = 1, %STD calls the hidden layer noisier than the visible one (7.6 % against
+4.8 %); across realizations it is 4.3 % against 4.8 %. The hidden spheres' blurred halos reach the background VOI.
+
 ## Recovery of a hot object
 
 ### RC_mean: partial-volume recovery (our primary measure)
@@ -145,13 +158,15 @@ activity a_B, with three layers.
 
 | Name | Formula | Use |
 | --- | --- | --- |
-| `pct_std` | SD / mean in the uniform VOI | Noise axis of every comparison |
+| `ensemble_noise_pct` | RMS over the VOI of the SD across realizations / mean | Noise axis when realizations exist |
+| `pct_std` | SD / mean over one image's VOI | Noise within one image; NEMA's noise axis |
 | `rc_mean` | rod-core mean / true | Primary recovery measure: bias |
 | `rc_nema` | max of the 10 mm-averaged ROI / uniform mean | Only to compare with published NEMA results |
 | `sor` | cold-insert mean / uniform mean | Spill-over, NEMA NU 4 |
-| `crc` | NU 2 form | Hot objects in a warm background (a future phantom) |
+| `crc` | NU 2 form | Hot objects in a warm background: the warm-spheres phantom |
 
-Methods are compared at equal `pct_std`, with means and SDs over an ensemble of noise realizations.
+Methods are compared at equal noise. Each method's settings trace a curve; `value_at_noise` reads it at the target
+by linear interpolation between neighboring settings. Values are means and SDs over the noise realizations.
 
 ## Not yet checked
 
