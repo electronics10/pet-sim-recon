@@ -16,6 +16,14 @@ NEMA_IQ_MR_INTENSITIES = {
     "rod_1mm": 1.0, "rod_2mm": 1.0, "rod_3mm": 1.0, "rod_4mm": 0.35, "rod_5mm": 1.0,
 }
 
+# Warm-spheres phantom: water 1, PMMA 0.35, air 0. Visible spheres and the MR-only disk show at 0.6; hidden spheres
+# take the background's 1.0. The value 0.6 is an assumption: any clear contrast will do.
+WARM_SPHERES_MR_INTENSITIES = {
+    "air": 0.0, "pmma": 0.35, "warm": 1.0, "mr_only": 0.6,
+    **{f"visible_sphere_{d}mm": 0.6 for d in (2, 3, 4, 5, 6)},
+    **{f"hidden_sphere_{d}mm": 1.0 for d in (2, 3, 4, 5, 6)},
+}
+
 
 def mr_surrogate(label_id, label_names, intensity_by_label: dict, grid: ImageGrid, blur_fwhm_mm: float,
                  snr: float | None, rng: np.random.Generator | None = None) -> np.ndarray:

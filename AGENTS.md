@@ -17,7 +17,7 @@ understands it: every scientific detail, and the architecture and workflow of th
 - Raise scientific or methodological concerns whenever you see them, even unasked. Offer style ideas only
   when asked.
 - Check new code first against a known answer: a point source, a uniform cylinder, a case worked by hand. Compare with prototype output only where no known answer exists, label it a cross-check, and question the prototype like any other code.
-- Every number in docs, issues and talks comes from this repo's code and runs. Prototype outputs and earlier reports are not sources.
+- Every number in docs, issues, reports and talks comes from this repo's code and runs. Prototype outputs and reports made before the rewrite are not sources.
 
 ## Chunks and flags
 
@@ -42,7 +42,7 @@ Review takes at most about two rounds per piece. Whatever is still unclear after
 
 `whiteboard.*` files at the repository root (`whiteboard.py`, `whiteboard.md`, `whiteboard.cpp`, ...) are
 your drafting space: create, edit and delete them freely. They are git-ignored. Every change outside the
-whiteboard is made by the user.
+whiteboard, `tests/` and `reports/` is made by the user.
 
 ## Commands
 
@@ -71,6 +71,23 @@ numerical experiment, or a cross-check such as CASToR).
   correctness and no test settles it yet, the chunk waits.
 - The user's part in a verification is to understand why it is sound; help run it when asked.
 - Once resolved, the answer goes into `docs/` and the issue closes.
+
+## Reports
+
+`reports/` (git-ignored) holds what goes to the supervisor and the user's own recap. Write there directly.
+
+- **Layout.** `00-talk/` is the 2026-11-19 talk archive. Each report is a folder `NN-topic/`, numbered in hand-in
+  order and never named by date: a report may go out weeks after its run. A folder holds `NN-topic.md`, its figures,
+  and the scripts that draw them from runs in `data/` (`make_figures.py`, plus a GPU script when one is needed).
+- **Weekly reports** follow the user's format: YAML `title`, `author`, `date` (the hand-in date); sections
+  `## Completed:`, `## Progress This Week:`, `## TODO:`, `## Q&A:`; figures as `![[file.png|caption]]{#fig:label}`,
+  cross-referenced as `[@fig:label]`, rendered with pandoc. The supervisor reads for visuals and results first, process
+  briefly. One topic per report: the user keeps a bank of topics and sets the pace.
+- **Honest reports.** Every number traces to a script in the folder and a run in `data/`. Single-realization
+  numbers are called preliminary. When a finding changes something already reported, a later report says so.
+- **The recap** (`reports/recap/recap.md`) is the user's map of the project: simple English, a one-page summary
+  first, one figure per idea, standard Markdown images (read in VS Code), open questions in one list. Update it when
+  a chunk lands. It is the most valuable document in `reports/`.
 
 ## Git and GitHub
 

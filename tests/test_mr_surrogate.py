@@ -6,10 +6,11 @@ import numpy as np
 import pytest
 
 from pet_sim_recon.image_grid import ImageGrid
-from pet_sim_recon.mr_surrogate import FWHM_PER_SIGMA, NEMA_IQ_MR_INTENSITIES, mr_surrogate
-from pet_sim_recon.phantoms import nema_iq_phantom
+from pet_sim_recon.mr_surrogate import FWHM_PER_SIGMA, NEMA_IQ_MR_INTENSITIES, WARM_SPHERES_MR_INTENSITIES, mr_surrogate
+from pet_sim_recon.phantoms import nema_iq_phantom, warm_spheres_phantom
 
 GRID = ImageGrid(num_voxels_zyx=(56, 40, 40), voxel_size_mm_zyx=(1.0, 1.0, 1.0))
+GRID_TALK = ImageGrid(num_voxels_zyx=(149, 80, 80), voxel_size_mm_zyx=(1.0, 1.0, 1.0))
 
 
 def test_labels_become_intensities_and_the_hidden_rod_looks_like_pmma():
@@ -45,3 +46,14 @@ def test_rician_noise_lifts_a_zero_signal_to_sigma_sqrt_pi_over_2():
     image = mr_surrogate(label_id, ("air",), {"air": 0.0}, GRID, blur_fwhm_mm=0, snr=10.0, rng=np.random.default_rng(0))
     sigma = 1 / 10.0
     assert image.mean() == pytest.approx(sigma * math.sqrt(math.pi / 2), rel=0.01)
+
+
+def test_hidden_spheres_vanish_from_the_mr_and_visible_ones_show():
+    phantom = warm_spheres_phantom(GRID_TALK, 5000.0)
+    image = mr_surrogate(phantom.label_id, phantom.label_names, WARM_SPHERES_MR_INTENSITIES, GRID_TALK, blur_fwhm_mm=0,
+                         snr=None)
+    warm_value = image[phantom.label_mask("warm")][0]
+    for diameter_mm in phantom.geometry.sphere_diameters_mm:
+        assert np.all(image[phantom.sphere_voi("hidden", diameter_mm)] == warm_value)
+        assert np.all(image[phantom.sphere_voi("visible", diameter_mm)] < warm_value)
+    assert np.all(image[phantom.mr_only_voi()] < warm_value)

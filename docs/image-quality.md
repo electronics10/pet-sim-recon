@@ -37,6 +37,19 @@ is 11 slices, and the later-painted section owns each boundary slice (`phantoms.
 It measures voxel-to-voxel noise in one image. Lower is better. It is not the spread between realizations, which we
 report as ± SD over an ensemble (`docs/map-em.md`).
 
+### Noise across realizations
+
+    ensemble noise = 100 × √(mean over the VOI of each voxel's variance across realizations) / mean over the VOI
+
+%STD counts everything that varies across one image's VOI, including fixed structure: spill-out from nearby objects,
+rings, smooth non-uniformity. Structure is the same in every realization, so the spread across realizations sees
+noise only. Realizations thinned from one run share a fraction p of their variance (`docs/map-em.md`), so the
+variance is divided by 1 − p. Where an ensemble exists, this is our noise axis (`image_quality.ensemble_noise_pct`).
+
+The difference matters. In the warm-spheres background at quadratic β̃ = 1, %STD is 6.3 % but the noise across
+realizations is 3.2 %. With Bowsher at β̃ = 1, %STD calls the hidden layer noisier than the visible one (7.6 % against
+4.8 %); across realizations it is 4.3 % against 4.8 %. The hidden spheres' blurred halos reach the background VOI.
+
 ## Recovery of a hot object
 
 ### RC_mean: partial-volume recovery (our primary measure)
@@ -104,17 +117,56 @@ phantom with hot objects in a warm background, which is also how lesions look in
 0 is correct (NEMA NU 4). NEMA NU 2 reports the same thing as a cold contrast, Q_C = 1 − C_C / C_B. Like RC_NEMA, SOR
 divides by a measured mean, so edge ringing in the uniform region lowers it slightly for the uniform priors.
 
+## The warm-spheres phantom: contrast recovery in a warm background
+
+CRC needs a warm background, which NU 4 lacks, so we use our own small-animal phantom (`phantoms.py`,
+`warm_spheres_phantom`): a water cylinder of radius 20 mm, z = −24.5 to 24.5 mm, in a 3 mm PMMA shell, at background
+activity a_B, with three layers.
+
+| Layer | z (mm) | Contents |
+| --- | --- | --- |
+| Visible | −12.5 | Spheres of 2, 3, 4, 5, 6 mm at 4 a_B (NEMA NU 2-2018 contrast), shown in the MR image |
+| MR-only | −2.5 to 2.5 | A disk of radius 6 mm with MR contrast and no PET contrast |
+| Hidden | +12.5 | The same spheres, invisible in the MR image |
+
+- **The visible and hidden layers are a matched pair:** the PET truth is mirror-symmetric in z, so only the MR
+  tells them apart. Their difference is the MR's contribution.
+- **The MR-only disk** tests whether MR guidance invents a PET edge: its PET mean over the mean of the ring around
+  it (radius 8–12 mm, same slices) should be 1.
+- **Radius 20 mm** keeps the spheres (out to 11.25 mm) clear of the edge ringing of the uniform priors, 3–6 mm
+  inside the edge (`docs/map-em.md`).
+- **Spheres are painted by volume fraction:** a voxel cut by a sphere gets a_B + f (a_H − a_B), with f the fraction
+  of its volume inside, so each sphere holds exactly its activity. On 1 mm voxels the center rule would give the
+  2 and 3 mm spheres the same 8 voxels. *Approximation:* MCGPU-PET emits uniformly within a voxel (kernel lines
+  685–692), so inside a cut voxel the sphere's share is spread over the whole voxel: at most one voxel, 1 mm.
+- **Regions.** A sphere's VOI is the voxels whose centers lie inside it (NU 2 uses the physical diameter). Its
+  background VOI is the warm voxels within 3 mm of the layer, inside radius 13 mm, at least 2 mm from every sphere.
+- **True values over the same VOIs.** Voxels cut by a sphere's surface hold mixed values, so even the true image
+  averages below a_H over a sphere's VOI, by an amount that depends on how the sphere sits on the grid (CRC 0.52
+  to 0.99 for the true image). CRC and RC_mean therefore use the true image's means over the same VOIs as a_H and
+  a_B: the true image scores exactly 1, and only blur and noise lower the result.
+- **In a warm background, CRC is the measure, not RC_mean.** Blur pulls a small sphere toward the background, not
+  toward 0, so RC_mean cannot fall below about a_B / a_H and is not monotonic in size: after a 2 mm-FWHM blur it is
+  0.60 for the 2 mm sphere and 0.59 for the 3 mm one, while CRC rises steadily from 0.35 to 0.75.
+- **Spill-out reaches the background VOI.** After a 2 mm-FWHM blur, the background reads 0.2 % high (1.3 % at
+  3 mm): the spheres' activity spreads past the 2 mm margin. It lowers CRC slightly; a wider margin would leave
+  little background between the spheres.
+- **The MR image** shows water 1.0, PMMA 0.35, air 0, visible spheres and the disk at 0.6 (an assumption: any clear
+  contrast will do).
+
 ## What we report
 
 | Name | Formula | Use |
 | --- | --- | --- |
-| `pct_std` | SD / mean in the uniform VOI | Noise axis of every comparison |
+| `ensemble_noise_pct` | RMS over the VOI of the SD across realizations / mean | Noise axis when realizations exist |
+| `pct_std` | SD / mean over one image's VOI | Noise within one image; NEMA's noise axis |
 | `rc_mean` | rod-core mean / true | Primary recovery measure: bias |
 | `rc_nema` | max of the 10 mm-averaged ROI / uniform mean | Only to compare with published NEMA results |
 | `sor` | cold-insert mean / uniform mean | Spill-over, NEMA NU 4 |
-| `crc` | NU 2 form | Hot objects in a warm background (a future phantom) |
+| `crc` | NU 2 form | Hot objects in a warm background: the warm-spheres phantom |
 
-Methods are compared at equal `pct_std`, with means and SDs over an ensemble of noise realizations.
+Methods are compared at equal noise. Each method's settings trace a curve; `value_at_noise` reads it at the target
+by linear interpolation between neighboring settings. Values are means and SDs over the noise realizations.
 
 ## Not yet checked
 

@@ -189,6 +189,70 @@ mean ± standard deviation over the five realizations.
 - B = 6 and the other settings are not tuned. A sweep of B = 3, 6, 12 was run on one realization only.
 - This is one phantom. It says nothing about clinical images.
 
+## Results: the warm-spheres phantom at 10 % dose
+
+**Setup.** The same thinning, oracle scatter and five seeds as for NU 4, on the warm-spheres phantom
+(`docs/image-quality.md`):
+- **Data:** the full-dose run of 2026-11-24, at a_B = 7 kBq/mL, with 2.22 × 10⁷ trues and 3.89 × 10⁶ scattered
+  coincidences. Each realization holds about 2.6 × 10⁶ counts.
+- **MAP:** 300 iterations from the MLEM image at 23 iterations.
+- **MLEM + Gaussian:** 23, 50 and 100 iterations, each with FWHM 0–6 mm.
+- **MR:** `mr_surrogate`, σ = 0.5 mm, SNR 30.
+- **Scripts:** `scripts/simulate_warm_spheres.py`, `reconstruct_warm_spheres.py`, `summarize_warm_spheres.py`.
+
+**Why 300 iterations.** On realization 0, quadratic and RDP change CRC by 0.01 at most between 60 and 300 MAP
+iterations. Bowsher's MR-visible 3 mm sphere does not settle: it goes from 0.82 to 1.06 at β̃ = 0.3. Rerun on the NU 4
+data above, 300 iterations change no rod by more than 0.003, so the NU 4 results stand. Even at 300 iterations,
+Bowsher's 3 mm sphere still rises by about 0.01 every 40 iterations.
+
+**At equal noise.** The noise is measured across realizations, not as %STD (`docs/image-quality.md`). Each method's
+curve is read at 8 % noise.
+
+CRC, mean ± SD over five realizations, **MR-visible layer**:
+
+| Method | 2 mm | 3 mm | 4 mm | 5 mm | 6 mm |
+| --- | --- | --- | --- | --- | --- |
+| MLEM 23 + Gaussian | 0.18 ± 0.04 | 0.24 ± 0.03 | 0.40 ± 0.04 | 0.54 ± 0.02 | 0.65 ± 0.02 |
+| Quadratic | 0.16 ± 0.03 | 0.17 ± 0.02 | 0.29 ± 0.02 | 0.39 ± 0.02 | 0.50 ± 0.02 |
+| RDP | 0.17 ± 0.04 | 0.24 ± 0.03 | 0.42 ± 0.04 | 0.58 ± 0.02 | 0.68 ± 0.02 |
+| Bowsher (B = 6) | 0.94 ± 0.31 | 1.04 ± 0.12 | 0.98 ± 0.08 | 1.05 ± 0.04 | 1.04 ± 0.03 |
+
+**MR-hidden layer** (the same spheres, absent from the MR):
+
+| Method | 2 mm | 3 mm | 4 mm | 5 mm | 6 mm |
+| --- | --- | --- | --- | --- | --- |
+| MLEM 23 + Gaussian | 0.13 ± 0.02 | 0.26 ± 0.04 | 0.41 ± 0.04 | 0.55 ± 0.03 | 0.65 ± 0.04 |
+| Quadratic | 0.12 ± 0.02 | 0.19 ± 0.02 | 0.29 ± 0.02 | 0.39 ± 0.01 | 0.50 ± 0.02 |
+| RDP | 0.12 ± 0.02 | 0.27 ± 0.05 | 0.43 ± 0.04 | 0.58 ± 0.03 | 0.68 ± 0.04 |
+| Bowsher (B = 6) | 0.12 ± 0.02 | 0.16 ± 0.02 | 0.25 ± 0.02 | 0.35 ± 0.01 | 0.45 ± 0.02 |
+
+**What this shows.**
+
+- **Bowsher recovers the MR-visible spheres fully:** CRC 0.94–1.05 at every size. The best method without the MR
+  (RDP) reaches 0.68, on the 6 mm sphere.
+- **Where the MR is blind, Bowsher gains nothing, and falls slightly below quadratic:** 0.16 against 0.19 on the
+  3 mm sphere, 0.45 against 0.50 on the 6 mm sphere. RDP reaches 0.27 and 0.68. Why Bowsher falls below quadratic
+  here is not explained yet.
+- **Without the MR, RDP and MLEM + Gaussian are about level, and both beat quadratic.**
+- **More MLEM iterations don't help at this noise.** In the visible layer, the 3 mm sphere reaches 0.24 at 23
+  iterations, 0.22 at 50 and 0.20 at 100: the heavier filter the extra iterations need costs more than they gain.
+- **The methods that don't use the MR agree between the layers within the SD,** as the mirror-symmetric phantom
+  requires. They reconstruct the same data, so a tilt they share counts as one fluctuation, not four.
+- **The MR-only disk** reads 1.012–1.016 for every method; Bowsher's is 1.016 ± 0.015. So Bowsher invents no edge,
+  at this precision. The excess over 1 appears in methods that never see the MR, so MR guidance doesn't cause it.
+
+**Limits of this comparison.**
+
+- **The 2 mm sphere is noisy.** Its VOI is 8 voxels, and the true contrast over it is only 2.6 : 1 rather than
+  4 : 1, because the sphere's surface cuts those voxels. CRC divides by that smaller contrast, so its noise grows
+  (Bowsher: ± 0.31).
+- **Interpolation.** CRC is read off linearly between settings. The nearest computed setting lies within 1.2 % noise
+  of 8 % for MLEM, quadratic and RDP, and within 2.6–3.1 % for Bowsher.
+- **The SDs are the spread of the five realizations,** low by about 5 % (√(1 − p), above). The means also carry the
+  full-dose run's own noise, which all five realizations share.
+- **The NU 4 limits above apply here too:** the MR comes from the phantom itself, scatter is an oracle, B = 6 is
+  not tuned, and this is one phantom.
+
 ## Why the uniform mean rises with the uniform priors
 
 At β̃ = 1 the uniform-region mean rises by 3.1 % with the quadratic penalty and 2.3 % with RDP, and by less than 0.2 %

@@ -16,6 +16,7 @@ from pet_sim_recon.phantoms import (
     NemaIqGeometry,
     nema_iq_phantom,
     rod_label,
+    warm_spheres_phantom,
 )
 
 ACTIVITY_BQ_PER_ML = 20000.0
@@ -90,3 +91,59 @@ def test_a_slice_on_a_boundary_belongs_to_the_later_shape():
     assert labels(9.0, at_water_insert) == "hot"
     # The same rule makes the rods' "central 10 mm" 11 slices here (z = -20 ... -10, both ends included).
     assert phantom.rods_slab().sum() == 11
+
+
+# Warm-background phantom ----------------------------------------------------------------------------------------------
+
+BACKGROUND_BQ_PER_ML = 5000.0
+
+
+@pytest.fixture(scope="module")
+def warm():
+    return warm_spheres_phantom(TALK_GRID, BACKGROUND_BQ_PER_ML)
+
+
+def test_every_sphere_holds_its_exact_extra_activity(warm):
+    """Painting by volume fraction: the activity above background integrates to (a_H - a_B) x (4/3) pi r^3."""
+    g = warm.geometry
+    extra = warm.voxel_object.activity_Bq_per_mL - BACKGROUND_BQ_PER_ML
+    for layer in ("visible", "hidden"):
+        for diameter_mm in g.sphere_diameters_mm:
+            x0, y0, z0 = g.sphere_center_mm_xyz(layer, diameter_mm)
+            z_mm, y_mm, x_mm = np.meshgrid(*TALK_GRID.voxel_centers_mm_zyx(), indexing="ij", sparse=True)
+            near = (x_mm - x0) ** 2 + (y_mm - y0) ** 2 + (z_mm - z0) ** 2 <= (diameter_mm / 2 + 2) ** 2
+            extra_Bq = extra[near].sum() * TALK_GRID.voxel_volume_mL
+            expected_Bq = (g.contrast - 1) * BACKGROUND_BQ_PER_ML * 4 / 3 * math.pi * (diameter_mm / 2) ** 3 / 1000
+            assert extra_Bq == pytest.approx(expected_Bq, rel=0.005), (layer, diameter_mm)
+
+
+def test_pet_truth_is_mirror_symmetric_so_only_the_mr_tells_the_layers_apart(warm):
+    activity = warm.voxel_object.activity_Bq_per_mL
+    assert np.array_equal(activity, activity[::-1])
+    for diameter_mm in warm.geometry.sphere_diameters_mm:
+        assert np.array_equal(warm.sphere_voi("visible", diameter_mm), warm.sphere_voi("hidden", diameter_mm)[::-1])
+
+
+def test_warm_regions_hold_exactly_the_background(warm):
+    """The background VOIs, the MR-only disk and its surrounding ring have no PET contrast at all."""
+    activity = warm.voxel_object.activity_Bq_per_mL
+    regions = [warm.background_voi("visible"), warm.background_voi("hidden"), warm.mr_only_voi(), warm.mr_only_surround_voi()]
+    for voi in regions:
+        assert voi.sum() > 100
+        assert np.all(activity[voi] == BACKGROUND_BQ_PER_ML)
+
+
+def test_sphere_activity_never_exceeds_the_sphere_value(warm):
+    activity = warm.voxel_object.activity_Bq_per_mL
+    inside_body = warm.label_mask("warm") | warm.label_mask("mr_only") | np.isin(warm.label_id, range(5, len(warm.label_names) + 1))
+    assert activity[inside_body].min() == BACKGROUND_BQ_PER_ML
+    assert activity.max() == pytest.approx(warm.sphere_activity_Bq_per_mL)  # some voxels lie fully inside the 6 mm sphere
+
+
+def test_the_body_ends_between_slices(warm):
+    """Body ends at z = +-24.5 mm: on the talk grid the slice at 24 mm is warm, the one at 25 mm is air."""
+    z_mm = TALK_GRID.voxel_centers_mm_zyx()[0]
+    on_axis = warm.label_names[warm.label_id[np.flatnonzero(z_mm == 24.0)[0], 40, 40] - 1]
+    beyond = warm.label_names[warm.label_id[np.flatnonzero(z_mm == 25.0)[0], 40, 40] - 1]
+    assert (on_axis, beyond) == ("warm", "air")
+    check_peak_density(warm.voxel_object)
