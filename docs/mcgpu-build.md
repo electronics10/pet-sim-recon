@@ -144,6 +144,7 @@ Compare `sinogram_Trues`, `sinogram_Scatter`, `image_Trues`, `image_Scatter` (de
 | 2026-11-16 | TITAN RTX (7.5) | system nvcc 12.0, gcc 12 | — | is the reference; byte-identical to the prototypes' binary | pass (written later, in #19 and #21) |
 | 2026-12-11 | GTX 1080 Ti (6.1) | system nvcc 12.4, gcc 13 | byte-identical | byte-identical | pass (after #33) |
 | 2026-12-11 | GTX 1080 Ti (6.1) | pixi nvcc 12.9, gcc 14.4 | byte-identical | byte-identical | pass (173 tests) |
+| 2026-12-11 | RTX 5070 Ti (12.0), WSL2 | pixi nvcc 12.9, gcc 14.4 | byte-identical | not run (no reference on that machine) | pass (171; 2 skipped, no runs in `data/`) |
 
 The reference (`data/build-check/new/`) is this toolkit's build on the TITAN RTX. `data/build-check/prototype/`
 holds the same run with the binary the prototypes used (`mcgpu-pet-wrapper/mcgpu_pet_wrapper/MCGPU-PET.x`).
@@ -155,4 +156,5 @@ Both simulated 23,866 histories, with these totals:
 | `sinogram_Scatter` | 734 | 734 |
 
 The GTX 1080 Ti runs are in `data/build-check-gtx1080ti/` (system compiler) and
-`data/build-check-gtx1080ti-nvcc12.9/` (pixi's). All runs are outside git, in `data/`.
+`data/build-check-gtx1080ti-nvcc12.9/` (pixi's); the RTX 5070 Ti runs are in `data/build-check-blackwell/` on that
+machine. All runs are outside git, in `data/`.

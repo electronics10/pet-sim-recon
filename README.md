@@ -49,7 +49,7 @@ Commun. 295 (2024) 109008, doi:10.1016/j.cpc.2023.109008). It was developed at t
 - **[pixi](https://pixi.sh)**, which installs everything else for you: Python, every Python package, and the CUDA
   compiler that builds the simulator. No `sudo` is needed.
 
-Tested on a TITAN RTX (24 GB) and a GTX 1080 Ti (11 GB) under Ubuntu, and on a RTX 5070 Ti (16 GB) under WSL2.
+Tested on a TITAN RTX (24 GB) and a GTX 1080 Ti (11 GB) under Ubuntu, and on an RTX 5070 Ti (16 GB) under WSL2.
 
 ## Installation
 
