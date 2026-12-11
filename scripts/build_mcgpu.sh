@@ -2,6 +2,7 @@
 # Build MCGPU-PET from pinned upstream sources into external/MCGPU-PET/MCGPU-PET.x, for this machine's GPUs.
 # The compiler flags are the upstream Makefile's; only the include paths and the GPU architectures differ
 # (docs/mcgpu-build.md).
+# nvcc, the host compiler and zlib come from the pixi environment (pyproject.toml): run it as `pixi run build-mcgpu`.
 #
 #   pixi run build-mcgpu                        # for every GPU model nvidia-smi lists
 #   MCGPU_ARCH="61 75" pixi run build-mcgpu     # for these compute capabilities instead (no dot)
@@ -55,6 +56,7 @@ python -m zipfile -e "$MATERIALS_ZIP" "$EXTERNAL_DIR/mcgpu-materials"
 echo "Unpacked materials into $EXTERNAL_DIR/mcgpu-materials"
 
 echo "Using $(command -v nvcc): $(nvcc --version | tail -1)"
+echo "Host compiler: $(${CXX:-g++} --version | head -1)"
 echo "Building for compute capabilities: $(echo $MCGPU_ARCH)"
 cd "$EXTERNAL_DIR/MCGPU-PET"
 nvcc -DUSING_CUDA -O3 -use_fast_math -m64 \

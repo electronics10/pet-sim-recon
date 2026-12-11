@@ -33,6 +33,12 @@ cuda-version = "12.*"
 parallelproj = ">=2.0.2,<3"
 scipy = ">=1.15"
 pytest = ">=9,<10"
+# For compiling MCGPU-PET (scripts/build_mcgpu.sh): nvcc, a host C++ compiler, the CUDA runtime, zlib.
+# cuda-version above keeps nvcc at the CUDA version of cupy and parallelproj (12.9 in pixi.lock).
+cuda-nvcc = "12.*"
+cuda-cudart-dev = "12.*"
+cxx-compiler = "*"
+zlib = "*"
 
 [tool.pixi.pypi-dependencies]
 pet-sim-recon = { path = ".", editable = true }
