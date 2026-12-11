@@ -18,13 +18,9 @@ commit.
 
 ## Before you build
 
-Three things come from the system, not from pixi:
-
-| Need | Ubuntu package | Why |
-| --- | --- | --- |
-| NVIDIA driver, with `nvidia-smi` | `nvidia-driver-…` | runs the GPU; `nvidia-smi` tells the script which GPU to build for |
-| `nvcc` 12.x | `nvidia-cuda-toolkit` | compiles the CUDA code; the pixi environment has no `nvcc` |
-| zlib headers | `zlib1g-dev` | MCGPU-PET reads gzipped files through zlib |
+Only the NVIDIA driver comes from the system. It runs the GPU, and its `nvidia-smi` tells the script which GPU to
+build for. Everything that compiles MCGPU-PET comes from the pixi environment (`pixi install`, see "Compiler"
+below): `nvcc`, the host C++ compiler, the CUDA runtime and zlib.
 
 ## Which GPU it builds for
 
@@ -50,24 +46,44 @@ Three changes:
 
 - The architecture comes from the machine (above). The Makefile fixes `compute_75`, and names `compute_61` as an
   example of another choice (`Makefile` line 8).
-- The Makefile's include and library paths assume `/usr/local/cuda`, which the Ubuntu package doesn't use. The
-  script passes only the cuda-samples include path, and `nvcc` finds CUDA itself.
+- The Makefile's include and library paths assume `/usr/local/cuda`. The script passes only the cuda-samples
+  include path; the environment's `nvcc` finds CUDA, zlib and the C library in the environment.
 - `--ptxas-options=-v` is dropped. It only prints register usage.
 
 ## cuda-samples version
 
-The tag stays at `v12.0` for any `nvcc` 12. Up to `v12.4`, the headers MCGPU-PET uses differ in one place: two
-table entries for Ada GPUs (compute capability 8.9) in `helper_cuda.h`. They feed `_ConvertSMVer2Cores`, which
-MCGPU-PET doesn't call (its one use is commented out, `MCGPU-PET.cu` line 1981). Checked 2026-12-11.
+The tag stays at `v12.0` for any `nvcc` 12. Up to `v12.9`, the headers MCGPU-PET uses differ in one place: table
+entries for Ada (compute capability 8.9) and Blackwell GPUs in `helper_cuda.h`. They feed `_ConvertSMVer2Cores`,
+which MCGPU-PET doesn't call (its one use is commented out, `MCGPU-PET.cu` line 1981). Checked 2026-12-11.
 
 ## Compiler
 
-Each `nvcc` supports only some `gcc` versions. Ubuntu's package handles this: its `nvcc.profile` puts
-`/usr/lib/nvidia-cuda-toolkit/bin` first on nvcc's PATH, and the `gcc` there picks the newest supported version
-installed. So no extra flag is needed. Seen so far: `nvcc` 12.0 with `gcc-12`, `nvcc` 12.4 with `gcc-13`.
+pixi installs the compiler from conda-forge (`pyproject.toml`): `cuda-nvcc`, `cxx-compiler` (gcc and g++),
+`cuda-cudart-dev` and `zlib`, pinned in `pixi.lock`. So every machine compiles with the same compiler, and no
+`sudo` is needed.
 
-Compilation prints 10 warnings: C++17 no longer allows the `register` keyword, which upstream's host code uses.
-They are expected.
+- **Version.** conda-forge's `cuda-version` holds all CUDA packages of the environment at one version, so `nvcc` is
+  at the CUDA version of cupy and parallelproj: 12.9, with gcc 14.4.
+- **Host compiler.** The environment's activation tells `nvcc` to use the environment's g++
+  (`NVCC_PREPEND_FLAGS=-ccbin=x86_64-conda-linux-gnu-c++`), so no flag is needed.
+- **Headers.** Every header comes from the environment, from `zlib.h` and the CUDA headers to the C library's (the
+  compiler's own sysroot), none from `/usr/include` (checked with `nvcc -M`). A system `nvcc` or `zlib1g-dev`, if
+  installed, isn't used.
+- **Libraries at run time.** The compiler writes the environment's `lib/` into the binary (an RPATH), so
+  `libcudart`, `libz` and `libstdc++` are found wherever the binary runs.
+
+Run the script as `pixi run build-mcgpu`. Outside pixi, it would use whatever `nvcc` is on the PATH. The log
+prints the `nvcc` and the host compiler it used.
+
+Until #37 (2026-12-11), the build used the system's `nvcc` and `gcc`: `nvcc` 12.0 with gcc 12 on the TITAN RTX,
+`nvcc` 12.4 with gcc 13 on the GTX 1080 Ti.
+
+Compilation prints 11 warnings, all expected:
+
+- 10 because C++17 no longer allows the `register` keyword, which upstream's host code uses;
+- 1 when building for a GPU below compute capability 7.5, such as the GTX 1080 Ti (6.1): `nvcc` 12.9 says offline
+  compilation for those architectures "will be removed in a future release". The `cuda-version = "12.*"` pin keeps
+  an `nvcc` that still supports them.
 
 ## Is the build correct?
 
@@ -123,10 +139,11 @@ Compare `sinogram_Trues`, `sinogram_Scatter`, `image_Trues`, `image_Scatter` (de
 
 ### Record
 
-| Date | GPU | nvcc | Determinism | Against the reference | Known-answer tests |
+| Date | GPU | Compiler | Determinism | Against the reference | Known-answer tests |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-16 | TITAN RTX (7.5) | 12.0 | — | is the reference; byte-identical to the prototypes' binary | pass (written later, in #19 and #21) |
-| 2026-12-11 | GTX 1080 Ti (6.1) | 12.4 | byte-identical | byte-identical | binning tests pass; count and cylinder tests wait for #33 |
+| 2026-11-16 | TITAN RTX (7.5) | system nvcc 12.0, gcc 12 | — | is the reference; byte-identical to the prototypes' binary | pass (written later, in #19 and #21) |
+| 2026-12-11 | GTX 1080 Ti (6.1) | system nvcc 12.4, gcc 13 | byte-identical | byte-identical | pass (after #33) |
+| 2026-12-11 | GTX 1080 Ti (6.1) | pixi nvcc 12.9, gcc 14.4 | byte-identical | byte-identical | pass (173 tests) |
 
 The reference (`data/build-check/new/`) is this toolkit's build on the TITAN RTX. `data/build-check/prototype/`
 holds the same run with the binary the prototypes used (`mcgpu-pet-wrapper/mcgpu_pet_wrapper/MCGPU-PET.x`).
@@ -137,4 +154,5 @@ Both simulated 23,866 histories, with these totals:
 | `sinogram_Trues` | 3,734 | 3,733 |
 | `sinogram_Scatter` | 734 | 734 |
 
-The GTX 1080 Ti runs are in `data/build-check-gtx1080ti/`. All runs are outside git, in `data/`.
+The GTX 1080 Ti runs are in `data/build-check-gtx1080ti/` (system compiler) and
+`data/build-check-gtx1080ti-nvcc12.9/` (pixi's). All runs are outside git, in `data/`.

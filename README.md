@@ -44,29 +44,27 @@ Commun. 295 (2024) 109008, doi:10.1016/j.cpc.2023.109008). It was developed at t
   CUDA version of 12 or higher.
 - **GPU memory:** a few GB for small scanners; about 9 GB to reconstruct on the full 75-ring scanner of the examples
   (`docs/projector.md`).
-- **System packages:** `git`, the CUDA compiler `nvcc` 12.x, and the zlib headers.
-- **[pixi](https://pixi.sh)**, which installs Python and every Python package for you.
+- **`git`**, to download the code.
+- **[pixi](https://pixi.sh)**, which installs everything else for you: Python, every Python package, and the CUDA
+  compiler that builds the simulator. No `sudo` is needed.
 
 Tested on a TITAN RTX (24 GB) and a GTX 1080 Ti (11 GB), Ubuntu.
 
 ## Installation
 
 ```bash
-# 1. System packages (Ubuntu)
-sudo apt install git nvidia-cuda-toolkit zlib1g-dev
-
-# 2. pixi; then open a new terminal so that `pixi` is found
+# 1. pixi; then open a new terminal so that `pixi` is found
 curl -fsSL https://pixi.sh/install.sh | bash
 
-# 3. The code and its Python environment
+# 2. The code and its environment: Python, the packages, and the CUDA compiler (about 4 GB on disk)
 git clone https://github.com/electronics10/pet-sim-recon.git
 cd pet-sim-recon
 pixi install
 
-# 4. The simulator, compiled for your GPU (docs/mcgpu-build.md)
+# 3. The simulator, compiled for your GPU (docs/mcgpu-build.md)
 pixi run build-mcgpu
 
-# 5. Check that everything works: about 2 minutes, including two short simulations
+# 4. Check that everything works: about 2 minutes, including two short simulations
 pixi run test
 ```
 
