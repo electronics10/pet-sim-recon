@@ -41,14 +41,15 @@ Commun. 295 (2024) 109008, doi:10.1016/j.cpc.2023.109008). It was developed at t
 ## What you need
 
 - **Linux (x86-64) with an NVIDIA GPU**, and its driver already installed: `nvidia-smi` should list your GPU and a
-  CUDA version of 12 or higher.
+  CUDA version of 12 or higher. On Windows, use WSL2 (Ubuntu): the Windows NVIDIA driver already gives WSL the GPU,
+  so install no NVIDIA driver or CUDA package inside WSL.
 - **GPU memory:** a few GB for small scanners; about 9 GB to reconstruct on the full 75-ring scanner of the examples
   (`docs/projector.md`).
 - **`git`**, to download the code.
 - **[pixi](https://pixi.sh)**, which installs everything else for you: Python, every Python package, and the CUDA
   compiler that builds the simulator. No `sudo` is needed.
 
-Tested on a TITAN RTX (24 GB) and a GTX 1080 Ti (11 GB), Ubuntu.
+Tested on a TITAN RTX (24 GB) and a GTX 1080 Ti (11 GB) under Ubuntu, and on a RTX 5070 Ti (16 GB) under WSL2.
 
 ## Installation
 
@@ -70,6 +71,8 @@ pixi run test
 
 Run every later command from the `pet-sim-recon` folder, through `pixi run` (for example `pixi run python ...`).
 `pixi run` also tells cupy where CUDA is. Without it, the GPU code stops with "Failed to find CUDA headers".
+Recent versions of pixi warn that "the `platform` field is deprecated". The warning is harmless: we keep `platform`
+because older versions of pixi don't understand its replacement.
 
 ## Quick start: simulate and reconstruct a water cylinder
 
