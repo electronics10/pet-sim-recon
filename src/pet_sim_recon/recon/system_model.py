@@ -3,6 +3,7 @@
 import math
 
 from pet_sim_recon.acquisition import AcquisitionSettings
+from pet_sim_recon.recon.line_chunks import per_line_in_chunks
 from pet_sim_recon.scanner import Scanner
 
 MM3_PER_ML = 1000.0
@@ -29,7 +30,7 @@ def line_sensitivity(start_mm_zyx, end_mm_zyx, scanner: Scanner, acquisition: Ac
     A pair emitted at a point on the line is caught by both faces with probability 2 * solid angle / (4 pi).
     Integrated over the tube between the faces, that is etendue / (2 pi) times the line integral.
     """
-    etendue = etendue_mm2(start_mm_zyx, end_mm_zyx, scanner)
+    etendue = per_line_in_chunks(etendue_mm2, start_mm_zyx, end_mm_zyx, scanner)
     return acquisition.decay_weighted_time_s * etendue / (2 * math.pi) / MM3_PER_ML
 
 
