@@ -137,3 +137,33 @@ So reconstructed images come out in Bq/mL.
 - **Acollinearity is ignored.** It moves counts between neighboring bins but keeps the total. MCGPU-PET has
   no positron range (kernel 690–692).
 - **Attenuation along the central line.** exp(−∫μ dl) is evaluated on the line, not averaged across the tube.
+
+## GPU memory
+
+The projector keeps the two end points of every line on the GPU: 24 bytes per line (2 points × 3 coordinates ×
+float32). Each per-line array adds 4 bytes per line: the line factors, or a forward projection before it is summed
+into bins. On the prototype scanner (75 rings, 320 crystals, max ring difference 74, span 1) there are 173.7 M lines,
+88.0 M A lines and 85.7 M B lines. So the end points take 4.17 GB, and each per-line array 0.69 GB. Images are small
+by comparison: 75 × 36 × 36 voxels take 0.4 MB.
+
+`etendue_mm2` makes temporary arrays as long as its input (the direction vectors alone take 12 bytes per line). For
+all lines at once, they don't fit next to the end points on an 11 GB card. So `line_sensitivity` computes the étendue
+10⁷ lines at a time (`recon/line_chunks.py`). A line's étendue depends only on that line, so the values are
+bit-identical to computing them all at once (`tests/test_line_chunks.py`).
+
+Measured on a GTX 1080 Ti (11.7 GB), with the model of `tests/test_cylinder.py` followed by MLEM:
+
+| Step | In use (GB) | Held by cupy (GB) |
+| --- | --- | --- |
+| Projector (line end points) | 4.17 | 4.17 |
+| `line_sensitivity` | 4.86 | 6.61 |
+| Attenuation factors, forward projection | 5.56 | 6.61 |
+| MLEM, every iteration | 6.26 | 9.05 |
+
+"Held by cupy" also counts memory that cupy keeps for reuse after an array is freed, and it is what the GPU must
+have. So a full-scanner reconstruction needs about 9 GB.
+
+cupy doesn't give that memory back to the driver by itself. `tests/conftest.py` gives it back after each test module,
+so a later MCGPU-PET run, a separate process, finds it free. On this scanner, MCGPU-PET needs 2 × 1.37 GB for its
+two sinograms. A script that reconstructs and then simulates in one process needs the same step:
+`cupy.get_default_memory_pool().free_all_blocks()`.
